@@ -1,0 +1,110 @@
+# SeedStudio ReSpeaker 2-Mics Pi HAT v2 driver installation before installing wyoming-satellite for HomeAssistant Satelite
+
+Installed Raspi os raspios_arm64-2024-11-19 (https://downloads.raspberrypi.com/raspios_arm64/images/raspios_arm64-2024-11-19/)
+
+SpeedStudio has this web page (https://wiki.seeedstudio.com/respeaker_2_mics_pi_hat_raspberry_v2/)
+With instructions to install the drivers. But if you use 64 bit you get errors
+
+So before following the instructions on this project to install wyoming-satellite do the following, to install drivers for this HAT:
+
+## Installing SeedStudio ReSpeaker 2-Mics Pi HAT v2 drivers linux-headers-6.6.51+rpt-rpi-v6 but it is for 32bit so I changed to v8
+
+## Install kernel Using the following commands 
+```sh
+sudo apt install flex bison libssl-dev bc build-essential libncurses5-dev libncursesw5-dev linux-headers-6.6.51+rpt-rpi-v8
+git clone --depth=1 --branch rpi-6.6.y https://github.com/raspberrypi/linux.git
+```
+
+Follow the rest of the instructions in (https://wiki.seeedstudio.com/respeaker_2_mics_pi_hat_raspberry_v2/)
+
+## From Make target directory down in the section: Prepare for Raspberry Pi Zero W
+
+In
+
+  Step 2: Edit /boot/firmware/config.txt and add the following lines:
+   dtoverlay=respeaker-2mic-v2_0-overlay
+
+ You dont need to put "dtoverlay=i2s-mmap" your kernel version is greater than 4.0
+
+  Don;t touch the mixer yet.
+
+  You don't need the section Usage overview or the following ones. The Leds part in this project work well with this HAT.
+   
+  Now you are ready to continue with the instructions from (https://github.com/rhasspy/wyoming-satellite/blob/master/docs/tutorial_2mic.md?plain=1)
+  
+
+## Don't use the section for installing the drivers, you have already installed them:
+
+## If you have the ReSpeaker 2Mic or 4Mic HAT, recompile and install the drivers (this will take really long time):
+
+```sh
+cd wyoming-satellite/
+sudo bash etc/install-respeaker-drivers.sh
+```
+The drivers have been already installed using the SeedStudio sterps.
+
+## Run all the step in:
+
+(https://github.com/rhasspy/wyoming-satellite/blob/master/docs/tutorial_2mic.md?plain=1)
+Except the drives section.
+
+After install the drivers, you must reboot the satellite:
+
+```sh
+sudo reboot
+```
+## Determine Audio Devices
+  For this hat when you run:
+
+```sh
+arecord -L
+```
+You will see:
+
+plughw:CARD=seeed2micvoicec,DEV=0
+    seeed2micvoicec, bcm2835-i2s-tlv320aic3x-hifi tlv320aic3x-hifi-0
+    Hardware device with all software conversions
+
+and for:
+
+```sh
+aplay -L
+```
+Also:
+plughw:CARD=seeed2micvoicec,DEV=0
+    seeed2micvoicec, bcm2835-i2s-tlv320aic3x-hifi tlv320aic3x-hifi-0
+    Hardware device with all software conversions
+
+## Running the Satellite 
+
+  In this section so it works, in the  --name 'my satellite' I had to put the hostname of the Raspberry to get it to work
+  If I don't put the same name Wakeup Word does not work.
+
+In the `wyoming-satellite` directory, run:
+
+```sh
+script/run \
+  --debug \
+  --name 'my satellite' \
+  --uri 'tcp://0.0.0.0:10700' \
+  --mic-command 'arecord -D plughw:CARD=seeed2micvoicec,DEV=0 -r 16000 -c 1 -f S16_LE -t raw' \
+  --snd-command 'aplay -D plughw:CARD=seeed2micvoicec,DEV=0 -r 22050 -c 1 -f S16_LE -t raw'
+```
+
+Change the `-D <device>` for `arecord` and `aplay` to match the audio devices from the previous section.
+You can set `--name <NAME>` to whatever you want, but it should stay the same every time you run the satellite.
+
+In Home Assistant, check the "Devices & services" section in Settings. After some time, you should see your satellite show up as "Discovered" (Wyoming Protocol). Click the "Configure" button and "Submit". Choose the area that your satellite is located, and click "Finish".
+
+Your satellite should say "Streaming audio", and you can use the wake word of your preferred pipeline.
+
+## If your output volume is low, only touch the following in the mixer.
+
+```sh
+alsamixer -c seeed2micvoicec
+```
+Only modify and Raise:
+
+PCM - Line DAC - HP DAC 
+
+Don't touch the other settings.
